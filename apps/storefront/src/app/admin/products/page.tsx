@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { fetchProducts } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import { SmartImage } from '@/components/SmartImage';
+import { resolveCategoryLabel } from '@/lib/catalog';
 
 export default async function AdminProductsPage() {
   const products = await fetchProducts();
@@ -67,13 +69,12 @@ export default async function AdminProductsPage() {
                   <tr key={product.id} className="hover:bg-stone-50 dark:hover:bg-stone-900/50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
-                        {product.images[0] && (
-                          <img
-                            src={product.images[0]}
-                            alt={product.name}
-                            className="w-12 h-12 object-cover rounded"
-                          />
-                        )}
+                        <SmartImage
+                          src={product.images[0]}
+                          alt={product.name}
+                          label={resolveCategoryLabel(product)}
+                          className="w-12 h-12 shrink-0 rounded"
+                        />
                         <div>
                           <div className="font-medium text-[var(--color-foreground)]">{product.name}</div>
                           <div className="text-xs text-gray-500 dark:text-gray-400">{product.slug}</div>
@@ -90,7 +91,7 @@ export default async function AdminProductsPage() {
                         : '—'}
                     </td>
                     <td className="px-6 py-4 text-sm text-[var(--color-foreground)]">
-                      {product.category}
+                      {resolveCategoryLabel(product)}
                     </td>
                     <td className="px-6 py-4 text-sm text-[var(--color-foreground)]">
                       {formatINR(product.mrp)}

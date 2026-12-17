@@ -5,7 +5,10 @@ export interface CategoryRow {
   CategoryId: string;
   Name: string;
   Slug: string;
-  ParentId?: string;
+  ParentId?: string | null;
+  ParentName?: string | null;
+  ParentSlug?: string | null;
+  SortOrder?: number;
   ProductCount?: string;
 }
 
@@ -24,12 +27,29 @@ export class CategoriesService {
 
   async listCategories(tenantDbName: string): Promise<CategoryRow[]> {
     const { rows } = await this.pool(tenantDbName).query(
-      `SELECT c."CategoryId", c."Name", c."Slug", c."ParentId",
-              COUNT(p."ProductId")::text AS "ProductCount"
+      `WITH RECURSIVE cat_tree AS (
+         SELECT c."CategoryId" AS "RootId", c."CategoryId"
+         FROM "Categories" c
+         WHERE c."ParentId" IS NULL
+         UNION ALL
+         SELECT t."RootId", child."CategoryId"
+         FROM cat_tree t
+         JOIN "Categories" child ON child."ParentId" = t."CategoryId"
+       )
+       SELECT c."CategoryId", c."Name", c."Slug", c."ParentId", c."SortOrder",
+              parent."Name" AS "ParentName", parent."Slug" AS "ParentSlug",
+              CASE
+                WHEN EXISTS (SELECT 1 FROM "Categories" ch WHERE ch."ParentId" = c."CategoryId")
+                  THEN (SELECT COUNT(*)::text FROM "Products" p
+                        WHERE p."CategoryId" IN (SELECT t."CategoryId" FROM cat_tree t WHERE t."RootId" = c."CategoryId"))
+                ELSE (SELECT COUNT(*)::text FROM "Products" p WHERE p."CategoryId" = c."CategoryId")
+              END AS "ProductCount"
        FROM "Categories" c
-       LEFT JOIN "Products" p ON p."CategoryId" = c."CategoryId"
-       GROUP BY c."CategoryId"
-       ORDER BY c."SortOrder" ASC, c."Name" ASC`,
+       LEFT JOIN "Categories" parent ON parent."CategoryId" = c."ParentId"
+       ORDER BY COALESCE(parent."SortOrder", c."SortOrder") ASC,
+                (c."ParentId" IS NOT NULL) ASC,
+                c."SortOrder" ASC,
+                c."Name" ASC`,
     );
     return rows;
   }

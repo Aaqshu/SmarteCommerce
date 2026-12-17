@@ -7,6 +7,10 @@ export interface ProductRow {
   Slug: string;
   Description?: string;
   CategoryId?: string;
+  CategoryName?: string;
+  CategorySlug?: string;
+  ParentCategoryName?: string;
+  ParentCategorySlug?: string;
   BrandId?: string;
   HsnCode: string;
   GstRate: string;
@@ -26,9 +30,12 @@ export interface ListProductsQuery {
 const PRODUCT_SELECT = `
   SELECT p."ProductId", p."Name", p."Slug", p."Description", p."HsnCode", p."GstRate",
          p."Mrp", p."SellingPrice", p."Images", p."Status", p."CreatedOn", p."CategoryId",
-         c."Name" AS "CategoryName", b."Name" AS "BrandName"
+         c."Name" AS "CategoryName", c."Slug" AS "CategorySlug",
+         pc."Name" AS "ParentCategoryName", pc."Slug" AS "ParentCategorySlug",
+         b."Name" AS "BrandName"
   FROM "Products" p
   LEFT JOIN "Categories" c ON c."CategoryId" = p."CategoryId"
+  LEFT JOIN "Categories" pc ON pc."CategoryId" = c."ParentId"
   LEFT JOIN "Brands" b ON b."BrandId" = p."BrandId"
 `;
 
@@ -46,7 +53,17 @@ export class CatalogService {
 
     if (query.category) {
       params.push(query.category);
-      where.push(`c."Slug" = $${params.length}`);
+      // Matches the category itself and, for broad categories (e.g. Men/Women/Kids),
+      // every descendant subcategory.
+      where.push(`c."CategoryId" IN (
+        WITH RECURSIVE cat_tree AS (
+          SELECT "CategoryId" FROM "Categories" WHERE "Slug" = $${params.length}
+          UNION ALL
+          SELECT child."CategoryId" FROM "Categories" child
+          JOIN cat_tree t ON child."ParentId" = t."CategoryId"
+        )
+        SELECT "CategoryId" FROM cat_tree
+      )`);
     }
     if (query.brand) {
       params.push(query.brand);
@@ -56,9 +73,14 @@ export class CatalogService {
       params.push(query.status);
       where.push(`p."Status" = $${params.length}`);
     }
-    if (query.search) {
-      params.push(`%${query.search}%`);
-      where.push(`p."Name" ILIKE $${params.length}`);
+    const searchTerm = query.search?.trim();
+    if (searchTerm) {
+      const escaped = searchTerm.replace(/[\\%_]/g, (m) => `\\${m}`);
+      params.push(`%${escaped}%`);
+      const placeholder = `$${params.length}`;
+      where.push(
+        `(p."Name" ILIKE ${placeholder} OR COALESCE(p."Description", '') ILIKE ${placeholder} OR COALESCE(c."Name", '') ILIKE ${placeholder} OR COALESCE(pc."Name", '') ILIKE ${placeholder} OR COALESCE(b."Name", '') ILIKE ${placeholder})`,
+      );
     }
 
     const sql = `${PRODUCT_SELECT}${where.length ? ' WHERE ' + where.join(' AND ') : ''} ORDER BY p."CreatedOn" DESC`;

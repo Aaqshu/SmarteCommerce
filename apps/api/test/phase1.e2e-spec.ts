@@ -71,9 +71,21 @@ describe('Phase 1 e2e (real DB + Redis)', () => {
     expect(updated.body.SellingPrice).toBe('40000.00');
   });
 
-  it('lists categories with product counts', async () => {
+  it('lists categories as a hierarchy with product counts', async () => {
     const res = await base().get(`/api/v1/tenants/${T}/catalog/categories`).expect(200);
-    expect(res.body.some((c: { Slug: string }) => c.Slug === 'rings')).toBe(true);
+    const broad = res.body.filter((c: { ParentId: string | null }) => !c.ParentId).map((c: { Slug: string }) => c.Slug);
+    expect(broad).toEqual(expect.arrayContaining(['men', 'women', 'kids']));
+    const womenRing = res.body.find((c: { Slug: string }) => c.Slug === 'women-rings');
+    expect(womenRing).toBeDefined();
+    expect(womenRing.ParentSlug).toBe('women');
+  });
+
+  it('filters products by broad category (includes subcategories)', async () => {
+    const res = await base()
+      .get(`/api/v1/tenants/${T}/catalog/products?category=women`)
+      .expect(200);
+    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body.every((p: { ParentCategorySlug: string }) => p.ParentCategorySlug === 'women')).toBe(true);
   });
 
   it('creates a category', async () => {

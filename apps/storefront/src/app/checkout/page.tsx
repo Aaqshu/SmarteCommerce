@@ -6,6 +6,11 @@ import { DEMO_PRODUCTS } from '@smartecommerce/shared/demo-data';
 import { formatINR } from '@/lib/utils';
 import { useCart } from '@/components/cart-context';
 import { fetchProducts, createCart, placeOrder, createPaymentOrder } from '@/lib/api';
+import { resolveCategoryLabel } from '@/lib/catalog';
+import { SmartImage } from '@/components/SmartImage';
+import { CouponBox } from '@/components/CouponBox';
+import { PincodeCheck } from '@/components/PincodeCheck';
+import { clearCoupon, loadCoupon, saveCoupon, type StoredCoupon } from '@/lib/coupon-storage';
 import type { Product } from '@smartecommerce/shared/types';
 
 declare global {
@@ -37,6 +42,18 @@ export default function CheckoutPage() {
   const [catalog, setCatalog] = useState<Product[] | null>(null);
   const [placing, setPlacing] = useState(false);
   const [paymentNotice, setPaymentNotice] = useState('');
+  const [coupon, setCoupon] = useState<StoredCoupon | null>(null);
+
+  // Restore any applied coupon saved from the cart page.
+  useEffect(() => {
+    setCoupon(loadCoupon());
+  }, []);
+
+  function handleCouponChange(next: StoredCoupon | null) {
+    setCoupon(next);
+    if (next) saveCoupon(next);
+    else clearCoupon();
+  }
 
   // Resolve product details from the live API (demo data as fallback)
   useEffect(() => {
@@ -58,6 +75,13 @@ export default function CheckoutPage() {
     .filter((item): item is typeof item & { product: NonNullable<typeof item.product> } => Boolean(item.product));
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.product.price * item.quantity, 0);
+  const couponDiscount = coupon ? Math.min(coupon.discount, subtotal) : 0;
+  const total = Math.max(0, subtotal - couponDiscount);
+
+  function resetCoupon() {
+    setCoupon(null);
+    clearCoupon();
+  }
 
   // Load Razorpay checkout script dynamically
   function loadRazorpayScript(): Promise<boolean> {
@@ -143,6 +167,7 @@ export default function CheckoutPage() {
         buyerState: state.toUpperCase().slice(0, 2),
         customerGstin: gstin,
         notes: `Address: ${address}, ${city}, ${state} ${pincode}`,
+        ...(coupon ? { couponCode: coupon.code } : {}),
       });
 
       // If online payment is selected, try Razorpay flow
@@ -153,9 +178,10 @@ export default function CheckoutPage() {
         if (!razorpayKey) {
           setPaymentNotice('Online payment will be available soon. Your order has been placed as Cash on Delivery.');
           setOrderNumber(order.orderNumber);
-          setPlacedTotal(order.grandTotal || subtotal);
+          setPlacedTotal(order.grandTotal || total);
           setPlaced(true);
           clearCart();
+          resetCoupon();
           setPlacing(false);
           return;
         }
@@ -188,9 +214,10 @@ export default function CheckoutPage() {
             handler: function (response: any) {
               // Payment successful
               setOrderNumber(order.orderNumber);
-              setPlacedTotal(order.grandTotal || subtotal);
+              setPlacedTotal(order.grandTotal || total);
               setPlaced(true);
               clearCart();
+              resetCoupon();
               setPlacing(false);
             },
             modal: {
@@ -210,9 +237,10 @@ export default function CheckoutPage() {
           console.error('Payment setup failed, falling back to COD:', paymentError);
           setPaymentNotice('Online payment is temporarily unavailable. Your order has been placed as Cash on Delivery.');
           setOrderNumber(order.orderNumber);
-          setPlacedTotal(order.grandTotal || subtotal);
+          setPlacedTotal(order.grandTotal || total);
           setPlaced(true);
           clearCart();
+          resetCoupon();
           setPlacing(false);
           return;
         }
@@ -220,9 +248,10 @@ export default function CheckoutPage() {
 
       // COD flow: show success immediately
       setOrderNumber(order.orderNumber);
-      setPlacedTotal(order.grandTotal || subtotal);
+      setPlacedTotal(order.grandTotal || total);
       setPlaced(true);
       clearCart();
+      resetCoupon();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to place order. Please try again.');
     } finally {
@@ -236,7 +265,8 @@ export default function CheckoutPage() {
         <div className="inline-flex items-center justify-center w-24 h-24 rounded-full bg-gradient-to-br from-green-100 to-emerald-100 dark:from-green-900/30 dark:to-emerald-900/30 mb-8">
           <CheckCircleIcon className="w-14 h-14 text-green-600 dark:text-green-500" />
         </div>
-        <h1 className="text-4xl font-serif font-bold mb-6 text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
+        <p className="eyebrow mb-3">Thank You</p>
+        <h1 className="text-4xl md:text-5xl font-brand font-semibold mb-6 text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
           Order Placed Successfully!
         </h1>
         <p className="text-lg text-gray-600 dark:text-gray-400 mb-3 max-w-2xl mx-auto">
@@ -277,18 +307,42 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-12">
-      <h1 className="text-5xl font-serif font-bold mb-12 text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
-        Checkout
-      </h1>
+    <div className="container mx-auto px-4 py-12 md:py-16">
+      <nav aria-label="Breadcrumb" className="mb-6">
+        <ol className="flex items-center gap-2 text-[11px] uppercase tracking-[0.18em] text-[var(--color-muted)]">
+          <li>
+            <Link href="/" className="hover:text-[var(--color-accent)] transition-colors">
+              Home
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li>
+            <Link href="/cart" className="hover:text-[var(--color-accent)] transition-colors">
+              Cart
+            </Link>
+          </li>
+          <li aria-hidden="true">/</li>
+          <li aria-current="page" className="text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
+            Checkout
+          </li>
+        </ol>
+      </nav>
+      <div className="mb-10">
+        <p className="eyebrow mb-3">Secure Checkout</p>
+        <h1 className="text-4xl md:text-5xl font-brand font-semibold text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
+          Checkout
+        </h1>
+      </div>
 
       <form onSubmit={handlePlaceOrder}>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Checkout Form */}
           <div className="lg:col-span-2 space-y-6">
             {/* Customer Type */}
-            <div className="bg-white dark:bg-gray-900 rounded-lg p-6 shadow-md">
-              <h2 className="font-bold text-xl mb-4">Customer Type</h2>
+            <div className="elegant-card hover:-translate-y-0 hover:shadow-[0_1px_2px_rgba(28,25,23,0.04),0_18px_44px_-24px_rgba(28,25,23,0.24)] p-6 sm:p-8">
+              <h2 className="font-brand font-semibold text-2xl mb-5 text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
+                Customer Type
+              </h2>
               <div className="flex gap-4">
                 <label className="flex items-center gap-2">
                   <input
@@ -312,87 +366,91 @@ export default function CheckoutPage() {
             </div>
 
             {/* Shipping Address */}
-            <div className="bg-white dark:bg-gray-900 rounded-lg p-6 shadow-md">
-              <h2 className="font-bold text-xl mb-4">Shipping Address</h2>
+            <div className="elegant-card hover:-translate-y-0 hover:shadow-[0_1px_2px_rgba(28,25,23,0.04),0_18px_44px_-24px_rgba(28,25,23,0.24)] p-6 sm:p-8">
+              <h2 className="font-brand font-semibold text-2xl mb-5 text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
+                Shipping Address
+              </h2>
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1">Full Name *</label>
+                    <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">Full Name *</label>
                     <input
                       name="fullName"
                       type="text"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                      className="field-input"
                       placeholder="John Doe"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1">Phone Number *</label>
+                    <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">Phone Number *</label>
                     <input
                       name="phone"
                       type="tel"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                      className="field-input"
                       placeholder="+91 98765 43210"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-1">Address Line 1 *</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">Address Line 1 *</label>
                   <input
                     name="address1"
                     type="text"
-                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                    className="field-input"
                     placeholder="House/Flat No., Building Name"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-sm font-medium mb-1">Address Line 2</label>
+                  <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">Address Line 2</label>
                   <input
                     name="address2"
                     type="text"
-                    className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                    className="field-input"
                     placeholder="Street, Area, Locality"
                   />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-sm font-medium mb-1">City *</label>
+                    <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">City *</label>
                     <input
                       name="city"
                       type="text"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                      className="field-input"
                       placeholder="Mumbai"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1">State *</label>
+                    <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">State *</label>
                     <input
                       name="state"
                       type="text"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                      className="field-input"
                       placeholder="Maharashtra"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium mb-1">PIN Code *</label>
+                    <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">PIN Code *</label>
                     <input
                       name="pincode"
                       type="text"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                      className="field-input"
                       placeholder="400001"
                     />
                   </div>
                 </div>
 
+                <PincodeCheck />
+
                 {customerType === 'B2B' && (
                   <div>
-                    <label className="block text-sm font-medium mb-1">GSTIN (for B2B customers) *</label>
+                    <label className="block text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)] mb-2">GSTIN (for B2B customers) *</label>
                     <input
                       name="gstin"
                       type="text"
-                      className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-md bg-white dark:bg-gray-800"
+                      className="field-input"
                       placeholder="27ABCDE1234F1Z5"
                     />
                     <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
@@ -404,10 +462,12 @@ export default function CheckoutPage() {
             </div>
 
             {/* Payment Method */}
-            <div className="bg-white dark:bg-gray-900 rounded-lg p-6 shadow-md">
-              <h2 className="font-bold text-xl mb-4">Payment Method</h2>
+            <div className="elegant-card hover:-translate-y-0 hover:shadow-[0_1px_2px_rgba(28,25,23,0.04),0_18px_44px_-24px_rgba(28,25,23,0.24)] p-6 sm:p-8">
+              <h2 className="font-brand font-semibold text-2xl mb-5 text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
+                Payment Method
+              </h2>
               <div className="space-y-3">
-                <label className="flex items-center gap-3 p-4 border-2 border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer hover:border-[var(--color-accent)] dark:hover:border-[var(--color-accent)] transition-colors has-[:checked]:border-[var(--color-accent)] has-[:checked]:bg-gradient-to-br has-[:checked]:from-amber-50/50 has-[:checked]:to-orange-50/50 dark:has-[:checked]:from-amber-900/20 dark:has-[:checked]:to-orange-900/20">
+                <label className="flex items-center gap-3 p-4 border border-[var(--color-border)] rounded-2xl cursor-pointer hover:border-[var(--color-accent)] transition-colors has-[:checked]:border-[var(--color-accent)] has-[:checked]:bg-gradient-to-br has-[:checked]:from-amber-50/60 has-[:checked]:to-orange-50/40 dark:has-[:checked]:from-amber-900/20 dark:has-[:checked]:to-orange-900/10">
                   <input
                     type="radio"
                     name="payment"
@@ -423,7 +483,7 @@ export default function CheckoutPage() {
                   </div>
                 </label>
 
-                <label className="flex items-center gap-3 p-4 border-2 border-gray-300 dark:border-gray-600 rounded-lg cursor-pointer hover:border-[var(--color-accent)] dark:hover:border-[var(--color-accent)] transition-colors has-[:checked]:border-[var(--color-accent)] has-[:checked]:bg-gradient-to-br has-[:checked]:from-amber-50/50 has-[:checked]:to-orange-50/50 dark:has-[:checked]:from-amber-900/20 dark:has-[:checked]:to-orange-900/20">
+                <label className="flex items-center gap-3 p-4 border border-[var(--color-border)] rounded-2xl cursor-pointer hover:border-[var(--color-accent)] transition-colors has-[:checked]:border-[var(--color-accent)] has-[:checked]:bg-gradient-to-br has-[:checked]:from-amber-50/60 has-[:checked]:to-orange-50/40 dark:has-[:checked]:from-amber-900/20 dark:has-[:checked]:to-orange-900/10">
                   <input
                     type="radio"
                     name="payment"
@@ -444,13 +504,16 @@ export default function CheckoutPage() {
 
           {/* Order Summary */}
           <div className="lg:col-span-1">
-            <div className="bg-white dark:bg-gray-900 rounded-lg p-6 shadow-md sticky top-4">
-              <h2 className="font-bold text-2xl mb-6">Order Summary</h2>
+            <div className="elegant-card hover:-translate-y-0 hover:shadow-[0_1px_2px_rgba(28,25,23,0.04),0_18px_44px_-24px_rgba(28,25,23,0.24)] p-6 sm:p-8 sticky top-28">
+              <h2 className="font-brand font-semibold text-2xl mb-1 text-[var(--color-primary)] dark:text-[var(--color-foreground)]">
+                Order Summary
+              </h2>
+              <div className="ornament mb-6" aria-hidden="true" />
 
               {cartItems.length === 0 ? (
                 <p className="text-gray-600 dark:text-gray-400 text-sm mb-6">
                   Your cart is empty.{' '}
-                  <Link href="/shop" className="text-[var(--primary)] hover:underline">
+                  <Link href="/shop" className="text-[var(--color-accent)] hover:underline">
                     Browse products
                   </Link>
                 </p>
@@ -458,16 +521,17 @@ export default function CheckoutPage() {
                 <div className="space-y-4 mb-6">
                   {cartItems.map((item) => (
                     <div key={item.productId} className="flex gap-3">
-                      <div className="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-md overflow-hidden shrink-0">
-                        <img
+                      <div className="w-16 h-16 rounded-xl overflow-hidden shrink-0">
+                        <SmartImage
                           src={item.product.images[0]}
                           alt={item.product.name}
-                          className="w-full h-full object-cover"
+                          label={resolveCategoryLabel(item.product)}
+                          className="h-full w-full"
                         />
                       </div>
-                      <div className="flex-1">
-                        <div className="text-sm font-medium mb-1">{item.product.name}</div>
-                        <div className="text-xs text-gray-600 dark:text-gray-400">
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium leading-snug mb-1">{item.product.name}</div>
+                        <div className="text-xs text-[var(--color-muted)]">
                           Qty: {item.quantity}
                         </div>
                       </div>
@@ -479,19 +543,36 @@ export default function CheckoutPage() {
                 </div>
               )}
 
+              {cartItems.length > 0 && catalog !== null && (
+                <div className="mb-6">
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.14em] text-[var(--color-muted)]">
+                    Have a coupon?
+                  </p>
+                  <CouponBox subtotal={subtotal} applied={coupon} onChange={handleCouponChange} />
+                </div>
+              )}
+
               <div className="space-y-3 mb-6 border-t border-gray-200 dark:border-gray-700 pt-4">
                 <div className="flex justify-between">
                   <span className="text-gray-600 dark:text-gray-400">Items ({totalItems}):</span>
                   <span className="font-semibold">{formatINR(subtotal)}</span>
                 </div>
+                {couponDiscount > 0 && (
+                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400" data-testid="summary-discount">
+                    <span>Coupon discount ({coupon?.code}):</span>
+                    <span className="font-semibold">−{formatINR(couponDiscount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-gray-600 dark:text-gray-400">Shipping:</span>
                   <span className="font-semibold text-green-600">FREE</span>
                 </div>
                 <div className="border-t border-gray-200 dark:border-gray-700 pt-3">
-                  <div className="flex justify-between text-lg">
-                    <span className="font-bold">Total:</span>
-                    <span className="font-bold text-[var(--primary)]">{formatINR(subtotal)}</span>
+                  <div className="flex justify-between items-baseline">
+                    <span className="font-brand text-lg font-semibold">Total:</span>
+                    <span className="font-brand text-2xl font-semibold text-[var(--color-accent)]" data-testid="checkout-total">
+                      {formatINR(total)}
+                    </span>
                   </div>
                   <div className="text-xs text-gray-600 dark:text-gray-400 text-right mt-1">
                     (inclusive of all taxes)
@@ -513,7 +594,10 @@ export default function CheckoutPage() {
               </button>
 
               <div className="mt-4 text-xs text-gray-600 dark:text-gray-400 text-center">
-                By placing this order, you agree to our Terms & Conditions
+                By placing this order, you agree to our{' '}
+                <Link href="/terms" className="text-[var(--color-accent)] hover:underline">
+                  Terms &amp; Conditions
+                </Link>
               </div>
             </div>
           </div>

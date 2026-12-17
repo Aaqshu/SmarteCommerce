@@ -46,12 +46,22 @@ describe('CatalogService (unit, mocked pool)', () => {
     expect(mockPool.query).toHaveBeenCalledWith(expect.stringContaining('Products'), expect.any(Array));
   });
 
-  it('filters products by category slug', async () => {
+  it('filters products by category slug (including subcategories)', async () => {
     mockPool.query.mockResolvedValueOnce({ rows: [] });
 
     await service.listProducts('tenant_demo', { category: 'rings' });
-    const [, params] = mockPool.query.mock.calls[0];
+    const [sql, params] = mockPool.query.mock.calls[0];
     expect(params).toContain('rings');
+    expect(sql).toContain('WITH RECURSIVE');
+  });
+
+  it('selects parent category info for hierarchy', async () => {
+    mockPool.query.mockResolvedValueOnce({ rows: [] });
+
+    await service.listProducts('tenant_demo', {});
+    const [sql] = mockPool.query.mock.calls[0];
+    expect(sql).toContain('"ParentCategorySlug"');
+    expect(sql).toContain('"CategorySlug"');
   });
 
   it('returns a single product by slug', async () => {

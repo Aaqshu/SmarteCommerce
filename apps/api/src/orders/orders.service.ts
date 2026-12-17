@@ -2,6 +2,8 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { TenantDbService } from '../tenancy/tenant-db.service';
 import { TaxEngineService } from '../gst/tax-engine.service';
 import { CartService } from '../cart/cart.service';
+import { ensureStorefrontSchema } from '../storefront/schema';
+import { evaluateCoupon, type CouponRow } from '../storefront/coupons.util';
 
 export interface OrderRow {
   OrderId: string;
@@ -29,6 +31,7 @@ export interface CreateOrderInput {
   customerGstin?: string;
   addressId?: string;
   notes?: string;
+  couponCode?: string;
 }
 
 @Injectable()
@@ -99,7 +102,25 @@ export class OrdersService {
     );
     const productMap = new Map(products.map((p) => [p.ProductId, p]));
 
-    // Line-level tax calculation + stock validation
+    // Coupon validation (only touches the coupons table when a code is supplied)
+    const rawSubtotal = cart.items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    let appliedCouponCode: string | null = null;
+    let discount = 0;
+    if (input.couponCode && input.couponCode.trim()) {
+      await ensureStorefrontSchema(pool);
+      const { rows: couponRows } = await pool.query<CouponRow>(
+        `SELECT "CouponId", "Code", "Description", "Type", "Value", "MinOrder", "MaxDiscount",
+                "Active", "UsageLimit", "UsedCount", "ExpiresOn"
+         FROM "Coupons" WHERE UPPER("Code") = UPPER($1)`,
+        [input.couponCode.trim()],
+      );
+      const evaluation = evaluateCoupon(couponRows[0] ?? null, input.couponCode, rawSubtotal);
+      if (!evaluation.valid) throw new BadRequestException(evaluation.message);
+      appliedCouponCode = evaluation.code;
+      discount = evaluation.discount;
+    }
+
+    // Line-level tax calculation + stock validation (GST is computed on the discounted value)
     let taxableValue = 0;
     let totalCgst = 0;
     let totalSgst = 0;
@@ -107,13 +128,24 @@ export class OrdersService {
     let totalCess = 0;
     let grandTotal = 0;
 
+    const discountedSubtotal = Math.max(0, Math.round((rawSubtotal - discount) * 100) / 100);
+    const discountFactor = rawSubtotal > 0 ? discountedSubtotal / rawSubtotal : 1;
+    const lastIndex = cart.items.length - 1;
+    let allocated = 0;
+
     const lineItems: unknown[] = [];
-    for (const item of cart.items) {
+    for (let index = 0; index < cart.items.length; index++) {
+      const item = cart.items[index];
       const product = productMap.get(item.productId);
       if (!product) throw new NotFoundException(`Product not found: ${item.productId}`);
 
       const rate = Number(product.GstRate);
-      const lineTaxable = item.price * item.quantity;
+      const rawLine = item.price * item.quantity;
+      const lineTaxable =
+        index === lastIndex
+          ? Math.round((discountedSubtotal - allocated) * 100) / 100
+          : Math.round(rawLine * discountFactor * 100) / 100;
+      allocated = Math.round((allocated + lineTaxable) * 100) / 100;
       const tax = this.taxEngine.calculate({
         taxableAmount: lineTaxable,
         gstRate: rate,
@@ -147,32 +179,45 @@ export class OrdersService {
     const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const orderNumber = `ORD-${datePart}-${Math.floor(1000 + Math.random() * 9000)}`;
 
-    const { rows } = await pool.query(
-      `INSERT INTO "Orders"
-        ("OrderNumber", "UserId", "AddressId", "Status", "PaymentMethod", "PaymentStatus",
-         "TaxableValue", "Cgst", "Sgst", "Igst", "Cess", "ShippingCharges", "RoundOff", "GrandTotal",
-         "GstType", "CustomerGstin", "Notes")
-       VALUES ($1, $2, $3, 'confirmed', $4, $5,
-               $6, $7, $8, $9, $10, 0, 0, $11, $12, $13, $14)
-       RETURNING "OrderId", "OrderNumber", "TaxableValue", "Cgst", "Sgst", "Igst", "Cess",
-                 "ShippingCharges", "RoundOff", "GrandTotal", "GstType", "Status"`,
-      [
-        orderNumber,
-        userId,
-        input.addressId ?? null,
-        input.paymentMethod,
-        'unpaid', // COD/razorpay both start unpaid; webhook flips to paid
-        taxableValue,
-        totalCgst,
-        totalSgst,
-        totalIgst,
-        totalCess,
-        grandTotal,
-        totalIgst > 0 ? 'inter' : 'intra',
-        input.customerGstin ?? null,
-        input.notes ?? null,
-      ],
-    );
+    const orderParams = [
+      orderNumber,
+      userId,
+      input.addressId ?? null,
+      input.paymentMethod,
+      'unpaid', // COD/razorpay both start unpaid; webhook flips to paid
+      taxableValue,
+      totalCgst,
+      totalSgst,
+      totalIgst,
+      totalCess,
+      grandTotal,
+      totalIgst > 0 ? 'inter' : 'intra',
+      input.customerGstin ?? null,
+      input.notes ?? null,
+    ];
+    const { rows } = appliedCouponCode
+      ? await pool.query(
+          `INSERT INTO "Orders"
+            ("OrderNumber", "UserId", "AddressId", "Status", "PaymentMethod", "PaymentStatus",
+             "TaxableValue", "Cgst", "Sgst", "Igst", "Cess", "ShippingCharges", "RoundOff", "GrandTotal",
+             "GstType", "CustomerGstin", "Notes", "CouponCode", "Discount")
+           VALUES ($1, $2, $3, 'confirmed', $4, $5,
+                   $6, $7, $8, $9, $10, 0, 0, $11, $12, $13, $14, $15, $16)
+           RETURNING "OrderId", "OrderNumber", "TaxableValue", "Cgst", "Sgst", "Igst", "Cess",
+                     "ShippingCharges", "RoundOff", "GrandTotal", "GstType", "Status"`,
+          [...orderParams, appliedCouponCode, discount],
+        )
+      : await pool.query(
+          `INSERT INTO "Orders"
+            ("OrderNumber", "UserId", "AddressId", "Status", "PaymentMethod", "PaymentStatus",
+             "TaxableValue", "Cgst", "Sgst", "Igst", "Cess", "ShippingCharges", "RoundOff", "GrandTotal",
+             "GstType", "CustomerGstin", "Notes")
+           VALUES ($1, $2, $3, 'confirmed', $4, $5,
+                   $6, $7, $8, $9, $10, 0, 0, $11, $12, $13, $14)
+           RETURNING "OrderId", "OrderNumber", "TaxableValue", "Cgst", "Sgst", "Igst", "Cess",
+                     "ShippingCharges", "RoundOff", "GrandTotal", "GstType", "Status"`,
+          orderParams,
+        );
     const order = rows[0];
 
     // Insert line items
@@ -192,6 +237,13 @@ export class OrdersService {
     // Deduct stock via inventory issue (throws if insufficient)
     for (const li of lineItems as Array<{ productId: string; qty: number }>) {
       await this.deductStock(tenantDbName, li.productId, li.qty);
+    }
+
+    if (appliedCouponCode) {
+      await pool.query(
+        `UPDATE "Coupons" SET "UsedCount" = "UsedCount" + 1 WHERE UPPER("Code") = UPPER($1)`,
+        [appliedCouponCode],
+      );
     }
 
     // Clear the cart

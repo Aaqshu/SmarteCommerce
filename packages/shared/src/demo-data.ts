@@ -1,35 +1,45 @@
 import type { Product, Category } from './types';
 
-export const DEMO_CATEGORIES: Category[] = [
-  {
-    id: '1',
-    name: 'Rings',
-    slug: 'rings',
-    image: 'https://placehold.co/400x300/B8860B/ffffff?text=Rings',
-    productCount: 2,
-  },
-  {
-    id: '2',
-    name: 'Necklaces',
-    slug: 'necklaces',
-    image: 'https://placehold.co/400x300/B8860B/ffffff?text=Necklaces',
-    productCount: 2,
-  },
-  {
-    id: '3',
-    name: 'Earrings',
-    slug: 'earrings',
-    image: 'https://placehold.co/400x300/B8860B/ffffff?text=Earrings',
-    productCount: 2,
-  },
-  {
-    id: '4',
-    name: 'Bracelets',
-    slug: 'bracelets',
-    image: 'https://placehold.co/400x300/B8860B/ffffff?text=Bracelets',
-    productCount: 2,
-  },
+type DemoCategorySeed = {
+  id: string;
+  name: string;
+  slug: string;
+  parentId?: string | null;
+  parentName?: string | null;
+  parentSlug?: string | null;
+  sortOrder: number;
+  productCount: number;
+};
+
+const DEMO_CATEGORY_SEEDS: DemoCategorySeed[] = [
+  { id: 'men', name: 'Men', slug: 'men', sortOrder: 1, productCount: 1 },
+  { id: 'men-chains', name: 'Chains', slug: 'men-chains', parentId: 'men', parentName: 'Men', parentSlug: 'men', sortOrder: 1, productCount: 1 },
+  { id: 'men-bracelets', name: 'Bracelets', slug: 'men-bracelets', parentId: 'men', parentName: 'Men', parentSlug: 'men', sortOrder: 2, productCount: 0 },
+  { id: 'men-rings', name: 'Rings', slug: 'men-rings', parentId: 'men', parentName: 'Men', parentSlug: 'men', sortOrder: 3, productCount: 0 },
+
+  { id: 'women', name: 'Women', slug: 'women', sortOrder: 2, productCount: 5 },
+  { id: 'women-necklaces', name: 'Necklaces', slug: 'women-necklaces', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 1, productCount: 2 },
+  { id: 'women-rings', name: 'Rings', slug: 'women-rings', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 2, productCount: 1 },
+  { id: 'women-chains', name: 'Chains', slug: 'women-chains', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 3, productCount: 0 },
+  { id: 'women-earrings', name: 'Earrings', slug: 'women-earrings', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 4, productCount: 2 },
+  { id: 'women-longhar', name: 'Longhar', slug: 'women-longhar', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 5, productCount: 0 },
+  { id: 'women-moti-necklace', name: 'Moti Necklace', slug: 'women-moti-necklace', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 6, productCount: 0 },
+  { id: 'women-choker', name: 'Choker', slug: 'women-choker', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 7, productCount: 0 },
+  { id: 'women-tika', name: 'Tika', slug: 'women-tika', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 8, productCount: 0 },
+  { id: 'women-chapka', name: 'Chapka', slug: 'women-chapka', parentId: 'women', parentName: 'Women', parentSlug: 'women', sortOrder: 9, productCount: 0 },
+
+  { id: 'kids', name: 'Kids', slug: 'kids', sortOrder: 3, productCount: 2 },
+  { id: 'kids-bangles', name: 'Bangles', slug: 'kids-bangles', parentId: 'kids', parentName: 'Kids', parentSlug: 'kids', sortOrder: 1, productCount: 1 },
+  { id: 'kids-kada', name: 'Kada', slug: 'kids-kada', parentId: 'kids', parentName: 'Kids', parentSlug: 'kids', sortOrder: 2, productCount: 0 },
+  { id: 'kids-bracelets', name: 'Bracelets', slug: 'kids-bracelets', parentId: 'kids', parentName: 'Kids', parentSlug: 'kids', sortOrder: 3, productCount: 1 },
+  { id: 'kids-rings', name: 'Rings', slug: 'kids-rings', parentId: 'kids', parentName: 'Kids', parentSlug: 'kids', sortOrder: 4, productCount: 0 },
+  { id: 'kids-lockets', name: 'Lockets', slug: 'kids-lockets', parentId: 'kids', parentName: 'Kids', parentSlug: 'kids', sortOrder: 5, productCount: 0 },
 ];
+
+export const DEMO_CATEGORIES: Category[] = DEMO_CATEGORY_SEEDS.map((seed) => ({
+  ...seed,
+  image: `https://placehold.co/400x300/B8860B/ffffff?text=${encodeURIComponent(seed.name)}`,
+}));
 
 export const DEMO_PRODUCTS: Product[] = [
   {
@@ -44,6 +54,9 @@ export const DEMO_PRODUCTS: Product[] = [
     metal: 'Gold',
     purity: '22K',
     category: 'Rings',
+    categorySlug: 'women-rings',
+    parentCategory: 'Women',
+    parentCategorySlug: 'women',
     images: [
       'https://placehold.co/800x800/B8860B/ffffff?text=Gold+Ring+1',
       'https://placehold.co/800x800/DAA520/ffffff?text=Gold+Ring+2',
@@ -80,6 +93,9 @@ export const DEMO_PRODUCTS: Product[] = [
     metal: 'Diamond',
     purity: '18K',
     category: 'Necklaces',
+    categorySlug: 'women-necklaces',
+    parentCategory: 'Women',
+    parentCategorySlug: 'women',
     images: [
       'https://placehold.co/800x800/E5E5E5/333333?text=Diamond+Pendant+1',
       'https://placehold.co/800x800/F0F0F0/333333?text=Diamond+Pendant+2',
@@ -116,6 +132,9 @@ export const DEMO_PRODUCTS: Product[] = [
     metal: 'Pearl',
     purity: '92.5%',
     category: 'Earrings',
+    categorySlug: 'women-earrings',
+    parentCategory: 'Women',
+    parentCategorySlug: 'women',
     images: [
       'https://placehold.co/800x800/F5F5DC/8B4513?text=Pearl+Earrings+1',
       'https://placehold.co/800x800/FFFAF0/8B4513?text=Pearl+Earrings+2',
@@ -150,7 +169,10 @@ export const DEMO_PRODUCTS: Product[] = [
     gstRate: 3,
     metal: 'Gold',
     purity: '22K',
-    category: 'Bracelets',
+    category: 'Bangles',
+    categorySlug: 'kids-bangles',
+    parentCategory: 'Kids',
+    parentCategorySlug: 'kids',
     images: [
       'https://placehold.co/800x800/FFD700/8B4513?text=Gold+Bangles+1',
       'https://placehold.co/800x800/FFA500/8B4513?text=Gold+Bangles+2',
@@ -185,7 +207,10 @@ export const DEMO_PRODUCTS: Product[] = [
     hsnCode: '7113',
     gstRate: 3,
     metal: 'Platinum',
-    category: 'Necklaces',
+    category: 'Chains',
+    categorySlug: 'men-chains',
+    parentCategory: 'Men',
+    parentCategorySlug: 'men',
     images: [
       'https://placehold.co/800x800/E5E4E2/000000?text=Platinum+Chain+1',
       'https://placehold.co/800x800/F5F5F5/000000?text=Platinum+Chain+2',
@@ -221,6 +246,9 @@ export const DEMO_PRODUCTS: Product[] = [
     metal: 'Ruby',
     purity: '18K',
     category: 'Earrings',
+    categorySlug: 'women-earrings',
+    parentCategory: 'Women',
+    parentCategorySlug: 'women',
     images: [
       'https://placehold.co/800x800/E0115F/FFD700?text=Ruby+Earrings+1',
       'https://placehold.co/800x800/DC143C/FFD700?text=Ruby+Earrings+2',
@@ -256,6 +284,9 @@ export const DEMO_PRODUCTS: Product[] = [
     metal: 'Mixed',
     purity: '22K',
     category: 'Necklaces',
+    categorySlug: 'women-necklaces',
+    parentCategory: 'Women',
+    parentCategorySlug: 'women',
     images: [
       'https://placehold.co/800x800/FF6347/FFD700?text=Kundan+Necklace+1',
       'https://placehold.co/800x800/FF4500/FFD700?text=Kundan+Necklace+2',
@@ -292,6 +323,9 @@ export const DEMO_PRODUCTS: Product[] = [
     metal: 'Silver',
     purity: '92.5%',
     category: 'Bracelets',
+    categorySlug: 'kids-bracelets',
+    parentCategory: 'Kids',
+    parentCategorySlug: 'kids',
     images: [
       'https://placehold.co/800x800/C0C0C0/333333?text=Silver+Anklet+1',
       'https://placehold.co/800x800/D3D3D3/333333?text=Silver+Anklet+2',

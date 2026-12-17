@@ -13,6 +13,7 @@ import { InvoiceModule } from './invoice/invoice.module';
 import { OrdersModule } from './orders/orders.module';
 import { PaymentsModule } from './payments/payments.module';
 import { LogisticsModule } from './logistics/logistics.module';
+import { StorefrontModule } from './storefront/storefront.module';
 import { HealthController } from './health/health.controller';
 
 @Module({
@@ -29,6 +30,7 @@ import { HealthController } from './health/health.controller';
     OrdersModule,
     PaymentsModule,
     LogisticsModule,
+    StorefrontModule,
   ],
   controllers: [HealthController],
   providers: [PrismaService, TenantDbService],

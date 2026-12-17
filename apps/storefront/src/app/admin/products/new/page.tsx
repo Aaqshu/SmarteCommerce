@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { createProduct, fetchCategories, setStock } from '@/lib/api';
+import { createProduct, fetchCategories, setStock, type ApiCategory } from '@/lib/api';
+import { ProductImageField } from '@/components/admin/ProductImageField';
 
 function slugify(text: string): string {
   return text
@@ -18,7 +19,7 @@ export default function NewProductPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
 
   useEffect(() => {
     fetchCategories().then(setCategories).catch(() => {});
@@ -33,7 +34,7 @@ export default function NewProductPage() {
     hsnCode: '7113',
     gstRate: '3',
     quantity: '10',
-    imageUrl: '',
+    images: [] as string[],
     categoryId: '',
     status: 'active',
   });
@@ -61,7 +62,7 @@ export default function NewProductPage() {
         hsnCode: formData.hsnCode,
         gstRate: parseFloat(formData.gstRate),
         description: formData.description || undefined,
-        images: formData.imageUrl ? [formData.imageUrl] : [],
+        images: formData.images,
         categoryId: formData.categoryId || undefined,
         status: formData.status,
       });
@@ -232,16 +233,35 @@ export default function NewProductPage() {
               className="w-full px-4 py-2 border border-[var(--color-border)] rounded bg-white dark:bg-stone-900 text-[var(--color-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
             >
               <option value="">Uncategorized</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              {categories
+                .filter((parent) => !parent.parentId)
+                .sort((a, b) => a.sortOrder - b.sortOrder)
+                .map((parent) => {
+                  const children = categories
+                    .filter((child) => child.parentId === parent.id)
+                    .sort((a, b) => a.sortOrder - b.sortOrder);
+                  return (
+                    <optgroup key={parent.id} label={parent.name}>
+                      {children.length === 0 ? (
+                        <option value={parent.id}>{parent.name}</option>
+                      ) : (
+                        children.map((child) => (
+                          <option key={child.id} value={child.id}>
+                            {child.name}
+                          </option>
+                        ))
+                      )}
+                    </optgroup>
+                  );
+                })}
             </select>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              Pick the broad collection (Men / Women / Kids) and its subcategory
+            </p>
           </div>
 
           {/* Quantity & Image */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="grid grid-cols-1 gap-6">
             <div>
               <label htmlFor="quantity" className="block text-sm font-semibold mb-2 text-[var(--color-foreground)]">
                 Quantity / Stock *
@@ -261,22 +281,10 @@ export default function NewProductPage() {
               </p>
             </div>
 
-            <div>
-              <label htmlFor="imageUrl" className="block text-sm font-semibold mb-2 text-[var(--color-foreground)]">
-                Product Image URL
-              </label>
-              <input
-                type="url"
-                id="imageUrl"
-                value={formData.imageUrl}
-                onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                className="w-full px-4 py-2 border border-[var(--color-border)] rounded bg-white dark:bg-stone-900 text-[var(--color-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-                placeholder="https://example.com/ring.jpg"
-              />
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                Direct image URL (optional — shows 💎 placeholder if empty)
-              </p>
-            </div>
+            <ProductImageField
+              value={formData.images}
+              onChange={(images) => setFormData({ ...formData, images })}
+            />
           </div>
 
           {/* Status */}

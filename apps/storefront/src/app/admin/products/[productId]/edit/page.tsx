@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { fetchCategories, fetchProducts, updateProduct } from '@/lib/api';
+import { fetchCategories, fetchProducts, updateProduct, type ApiCategory } from '@/lib/api';
+import { ProductImageField } from '@/components/admin/ProductImageField';
 import type { Product } from '@smartecommerce/shared/types';
 
 interface EditProductPageProps {
@@ -14,7 +15,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
   const router = useRouter();
   const [productId, setProductId] = useState<string>('');
   const [product, setProduct] = useState<Product | null>(null);
-  const [categories, setCategories] = useState<Array<{ id: string; name: string }>>([]);
+  const [categories, setCategories] = useState<ApiCategory[]>([]);
   const [createdOn, setCreatedOn] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -27,7 +28,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
     sellingPrice: '',
     hsnCode: '',
     gstRate: '',
-    imageUrl: '',
+    images: [] as string[],
     categoryId: '',
     status: 'active',
   });
@@ -59,7 +60,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
         sellingPrice: (found.price / 100).toString(),
         hsnCode: found.hsnCode,
         gstRate: found.gstRate.toString(),
-        imageUrl: found.images[0] || '',
+        images: Array.isArray(found.images) ? found.images : [],
         categoryId: found.categoryId || '',
         status: found.status || 'active',
       });
@@ -84,7 +85,7 @@ export default function EditProductPage({ params }: EditProductPageProps) {
         sellingPrice: parseFloat(formData.sellingPrice),
         hsnCode: formData.hsnCode,
         gstRate: parseFloat(formData.gstRate),
-        images: formData.imageUrl ? [formData.imageUrl] : [],
+        images: formData.images,
         categoryId: formData.categoryId || undefined,
         status: formData.status,
       });
@@ -228,12 +229,31 @@ export default function EditProductPage({ params }: EditProductPageProps) {
               className="w-full px-4 py-2 border border-[var(--color-border)] rounded bg-white dark:bg-stone-900 text-[var(--color-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
             >
               <option value="">Uncategorized</option>
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
+              {categories
+                .filter((parent) => !parent.parentId)
+                .sort((a, b) => a.sortOrder - b.sortOrder)
+                .map((parent) => {
+                  const children = categories
+                    .filter((child) => child.parentId === parent.id)
+                    .sort((a, b) => a.sortOrder - b.sortOrder);
+                  return (
+                    <optgroup key={parent.id} label={parent.name}>
+                      {children.length === 0 ? (
+                        <option value={parent.id}>{parent.name}</option>
+                      ) : (
+                        children.map((child) => (
+                          <option key={child.id} value={child.id}>
+                            {child.name}
+                          </option>
+                        ))
+                      )}
+                    </optgroup>
+                  );
+                })}
             </select>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              Pick the broad collection (Men / Women / Kids) and its subcategory
+            </p>
           </div>
 
           {/* Added On */}
@@ -284,23 +304,11 @@ export default function EditProductPage({ params }: EditProductPageProps) {
             </div>
           </div>
 
-          {/* Image URL */}
-          <div>
-            <label htmlFor="imageUrl" className="block text-sm font-semibold mb-2 text-[var(--color-foreground)]">
-              Product Image URL
-            </label>
-            <input
-              type="url"
-              id="imageUrl"
-              value={formData.imageUrl}
-              onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-              className="w-full px-4 py-2 border border-[var(--color-border)] rounded bg-white dark:bg-stone-900 text-[var(--color-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--color-accent)]"
-              placeholder="https://example.com/ring.jpg"
-            />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Direct image URL (shows 💎 placeholder if empty)
-            </p>
-          </div>
+          {/* Image URL or upload */}
+          <ProductImageField
+            value={formData.images}
+            onChange={(images) => setFormData({ ...formData, images })}
+          />
 
           {/* Status */}
           <div>

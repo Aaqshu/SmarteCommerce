@@ -38,6 +38,8 @@ describe('CategoriesService (unit, mocked pool)', () => {
     expect(result[0].ProductCount).toBe('2');
     expect(mockPool.query.mock.calls[0][0]).toContain('Categories');
     expect(mockPool.query.mock.calls[0][0]).toContain('COUNT');
+    expect(mockPool.query.mock.calls[0][0]).toContain('"ParentSlug"');
+    expect(mockPool.query.mock.calls[0][0]).toContain('WITH RECURSIVE');
   });
 
   it('creates a category', async () => {

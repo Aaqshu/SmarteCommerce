@@ -155,24 +155,51 @@ describe('Checkout API', () => {
       expect(result.grandTotal).toBe(0);
     });
 
-    it('falls back to local order on API error', async () => {
+    it('throws with the server message on API error', async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
-        status: 500,
-        text: async () => 'Internal server error',
+        status: 400,
+        text: async () => JSON.stringify({ statusCode: 400, message: 'This coupon has expired.' }),
       });
 
-      const result = await placeOrder('browser-123', {
+      await expect(
+        placeOrder('browser-123', {
+          phone: '+917007794906',
+          firstName: 'Anas',
+          paymentMethod: 'cod',
+          sellerState: 'UP',
+          buyerState: 'UP',
+          couponCode: 'OLD50',
+        })
+      ).rejects.toThrow('This coupon has expired.');
+    });
+
+    it('sends couponCode only when provided', async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          OrderId: 'ord_c1',
+          OrderNumber: 'AUR-111111',
+          GrandTotal: '4500.00',
+        }),
+      });
+
+      const result = await placeOrder('browser-789', {
         phone: '+917007794906',
         firstName: 'Anas',
         paymentMethod: 'cod',
         sellerState: 'UP',
         buyerState: 'UP',
+        couponCode: 'WELCOME10',
       });
 
-      expect(result.orderId).toMatch(/^local-\d+$/);
-      expect(result.orderNumber).toMatch(/^LOCAL-\d{6}$/);
-      expect(result.grandTotal).toBe(0);
+      expect(result.orderId).toBe('ord_c1');
+      expect(mockFetch).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          body: expect.stringContaining('"couponCode":"WELCOME10"'),
+        })
+      );
     });
   });
 

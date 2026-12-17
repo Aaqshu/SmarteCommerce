@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useCart } from '@/components/cart-context';
 
 export function AddToCartButton({ productId, stock }: { productId: string; stock: number }) {
-  const { addItem } = useCart();
+  const { addItem, openDrawer } = useCart();
   const [added, setAdded] = useState(false);
 
   if (stock === 0) {
@@ -23,6 +23,7 @@ export function AddToCartButton({ productId, stock }: { productId: string; stock
       onClick={() => {
         addItem(productId);
         setAdded(true);
+        openDrawer();
       }}
     >
       {added ? '✓ Added to Cart' : 'Add to Cart'}

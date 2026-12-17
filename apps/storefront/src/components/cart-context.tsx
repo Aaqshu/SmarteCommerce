@@ -13,6 +13,10 @@ interface CartContextValue {
   updateQuantity: (productId: string, quantity: number) => void;
   removeItem: (productId: string) => void;
   clearCart: () => void;
+  /** Mini-cart drawer visibility */
+  isDrawerOpen: boolean;
+  openDrawer: () => void;
+  closeDrawer: () => void;
 }
 
 const CartContext = createContext<CartContextValue | null>(null);
@@ -31,6 +35,7 @@ function loadCart(): CartItem[] {
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // Hydrate once on mount (client-only, so SSR renders empty cart consistently)
   useEffect(() => {
@@ -73,10 +78,24 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clearCart = useCallback(() => setItems([]), []);
 
+  const openDrawer = useCallback(() => setIsDrawerOpen(true), []);
+  const closeDrawer = useCallback(() => setIsDrawerOpen(false), []);
+
   const value = useMemo<CartContextValue>(() => {
     const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
-    return { items, totalItems, subtotal: 0, addItem, updateQuantity, removeItem, clearCart };
-  }, [items, addItem, updateQuantity, removeItem, clearCart]);
+    return {
+      items,
+      totalItems,
+      subtotal: 0,
+      addItem,
+      updateQuantity,
+      removeItem,
+      clearCart,
+      isDrawerOpen,
+      openDrawer,
+      closeDrawer,
+    };
+  }, [items, addItem, updateQuantity, removeItem, clearCart, isDrawerOpen, openDrawer, closeDrawer]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

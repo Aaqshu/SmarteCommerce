@@ -1,11 +1,15 @@
 import Link from 'next/link';
 import { fetchProducts } from '@/lib/api';
 import { formatINR } from '@/lib/utils';
+import { buildCategoryTree, resolveCategoryLabel } from '@/lib/catalog';
 
 export default async function AdminDashboard() {
   const products = await fetchProducts();
   const totalProducts = products.length;
   const recentProducts = products.slice(0, 5);
+  const subcategoriesInUse = buildCategoryTree(products)
+    .flatMap((branch) => branch.children ?? [])
+    .filter((child) => child.count > 0).length;
 
   return (
     <div className="container mx-auto px-4 py-12">
@@ -39,7 +43,7 @@ export default async function AdminDashboard() {
             Categories
           </div>
           <div className="text-4xl font-serif font-bold text-blue-600 dark:text-blue-500">
-            {new Set(products.map(p => p.category)).size}
+            {subcategoriesInUse}
           </div>
         </div>
       </div>
@@ -93,7 +97,7 @@ export default async function AdminDashboard() {
                   <tr key={product.id} className="hover:bg-stone-50 dark:hover:bg-stone-900/50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="font-medium text-[var(--color-foreground)]">{product.name}</div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400">{product.category}</div>
+                      <div className="text-xs text-gray-500 dark:text-gray-400">{resolveCategoryLabel(product)}</div>
                     </td>
                     <td className="px-6 py-4 text-sm text-[var(--color-foreground)]">
                       {formatINR(product.price)}

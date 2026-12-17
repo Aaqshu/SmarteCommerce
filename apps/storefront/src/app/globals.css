@@ -2,24 +2,27 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Liquid Glass - Luxury Jewellery Design System */
+/* Zainab Jewellers — Luxury Jewellery Design System
+   Warm ivory canvas · charcoal ink · antique gold accent · soft "document" tiles */
 :root {
-  /* Colors - Deep Charcoal + Gold Accent + Ivory */
+  /* Colors — Deep Charcoal + Gold Accent + Ivory */
   --color-primary: #1C1917;
   --color-on-primary: #FFFFFF;
   --color-secondary: #44403C;
   --color-accent: #A16207;
-  --color-background: #FAFAF9;
+  --color-accent-soft: #F5EBD8;
+  --color-background: #FAF9F7;
+  --color-surface: #FFFFFF;
   --color-foreground: #0C0A09;
-  --color-muted: #E8ECF0;
-  --color-border: #D6D3D1;
+  --color-muted: #78716C;
+  --color-border: #E7E5E4;
   --color-destructive: #DC2626;
-  --color-ring: #1C1917;
+  --color-ring: #A16207;
 
   /* Legacy vars (mapped to new system for compatibility) */
   --primary: #A16207;
   --accent: #1C1917;
-  --brand-font: 'Cormorant', Georgia, serif;
+  --brand-font: var(--font-cormorant), 'Cormorant Garamond', Georgia, serif;
 
   /* Spacing scale */
   --space-xs: 0.5rem;
@@ -33,78 +36,185 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --color-background: #0C0A09;
+    --color-surface: #181615;
     --color-foreground: #FAFAF9;
-    --color-muted: #292524;
-    --color-border: #44403C;
-    --color-accent: #CA8A04;
-    --primary: #CA8A04;
+    --color-muted: #A8A29E;
+    --color-border: #2E2A27;
+    --color-accent: #D4A238;
+    --color-accent-soft: #2A2113;
+    --primary: #D4A238;
     --accent: #FAFAF9;
   }
 }
 
+html {
+  scroll-behavior: smooth;
+}
+
 body {
-  font-family: 'Montserrat', system-ui, -apple-system, sans-serif;
+  font-family: var(--font-montserrat), 'Montserrat', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--color-background);
   color: var(--color-foreground);
   letter-spacing: 0.01em;
+  text-rendering: optimizeLegibility;
 }
 
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--brand-font);
   font-weight: 600;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.015em;
 }
 
+::selection {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-ring);
+  outline-offset: 3px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Buttons                                                             */
+/* ------------------------------------------------------------------ */
 .btn-primary {
-  @apply bg-[var(--color-accent)] text-white px-8 py-4 rounded-sm font-medium tracking-wide;
-  @apply hover:bg-opacity-90 active:scale-[0.98] transition-all duration-200;
-  @apply shadow-lg hover:shadow-xl;
+  @apply inline-flex items-center justify-center gap-2 rounded-full bg-[var(--color-accent)] px-8 py-3.5 text-sm font-semibold uppercase tracking-[0.18em] text-white;
+  @apply shadow-[0_10px_24px_-10px_rgba(161,98,7,0.65)] transition-all duration-300;
+  @apply hover:-translate-y-0.5 hover:brightness-110 hover:shadow-[0_16px_32px_-12px_rgba(161,98,7,0.7)];
+  @apply active:translate-y-0 active:scale-[0.98];
+  @apply disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:brightness-100;
 }
 
 .btn-secondary {
-  @apply bg-[var(--color-primary)] text-white px-8 py-4 rounded-sm font-medium tracking-wide;
-  @apply hover:bg-opacity-90 active:scale-[0.98] transition-all duration-200;
-  @apply border border-[var(--color-border)];
+  @apply inline-flex items-center justify-center gap-2 rounded-full border border-[var(--color-primary)] bg-transparent px-8 py-3.5 text-sm font-semibold uppercase tracking-[0.18em] text-[var(--color-primary)];
+  @apply transition-all duration-300;
+  @apply hover:-translate-y-0.5 hover:bg-[var(--color-primary)] hover:text-white;
+  @apply active:translate-y-0 active:scale-[0.98];
+  @apply dark:border-[var(--color-foreground)] dark:text-[var(--color-foreground)] dark:hover:bg-[var(--color-foreground)] dark:hover:text-[var(--color-background)];
 }
 
-/* Glass effect utilities */
+/* ------------------------------------------------------------------ */
+/* Glass header                                                        */
+/* ------------------------------------------------------------------ */
 .glass-effect {
-  backdrop-filter: blur(12px) saturate(180%);
-  background-color: rgba(250, 250, 249, 0.75);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background-color: rgba(250, 249, 247, 0.82);
 }
 
 @media (prefers-color-scheme: dark) {
   .glass-effect {
-    background-color: rgba(12, 10, 9, 0.75);
+    background-color: rgba(12, 10, 9, 0.82);
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Cards                                                               */
+/* ------------------------------------------------------------------ */
 .elegant-card {
-  @apply bg-white dark:bg-[#1C1917] rounded-sm shadow-md hover:shadow-2xl;
+  @apply rounded-2xl border border-[var(--color-border)] bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04),0_10px_28px_-16px_rgba(28,25,23,0.16)];
   @apply transition-all duration-300 ease-out;
-  @apply border border-[var(--color-border)];
+  @apply hover:-translate-y-1 hover:border-[#DDD6CE] hover:shadow-[0_2px_4px_rgba(28,25,23,0.05),0_24px_44px_-20px_rgba(28,25,23,0.24)];
+  @apply dark:bg-[#181615] dark:hover:border-[#3A3531];
 }
 
-.elegant-card:hover {
-  transform: translateY(-4px);
+/* Soft "file card" tile — echoes the document-style image placeholder */
+.doc-tile {
+  @apply rounded-[26px] border border-[#EDEBE8] bg-white shadow-[0_1px_2px_rgba(28,25,23,0.04),0_14px_34px_-18px_rgba(28,25,23,0.22)];
+  @apply transition-all duration-300 ease-out;
+  @apply hover:-translate-y-1.5 hover:border-[#E2DDD6] hover:shadow-[0_2px_4px_rgba(28,25,23,0.05),0_28px_52px_-22px_rgba(28,25,23,0.32)];
+  @apply dark:border-[#2A2623] dark:bg-[#161413] dark:hover:border-[#3A3531];
 }
 
-/* Smooth animations */
+/* Soft shadow rendered behind the SVG document placeholder */
+.doc-shadow {
+  filter: drop-shadow(0 22px 26px rgba(28, 25, 23, 0.13)) drop-shadow(0 3px 5px rgba(28, 25, 23, 0.06));
+}
+
+@media (prefers-color-scheme: dark) {
+  .doc-shadow {
+    filter: drop-shadow(0 22px 30px rgba(0, 0, 0, 0.6)) drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Typography helpers                                                  */
+/* ------------------------------------------------------------------ */
+.eyebrow {
+  @apply text-[11px] font-semibold uppercase tracking-[0.28em] text-[var(--color-accent)];
+}
+
+.font-brand {
+  font-family: var(--brand-font);
+}
+
+/* Decorative hairline with a centred diamond */
+.ornament {
+  @apply flex items-center justify-center gap-3 text-[var(--color-accent)];
+}
+
+.ornament::before,
+.ornament::after {
+  content: '';
+  @apply h-px w-10 bg-current opacity-40;
+}
+
+/* Form controls shared by checkout & admin */
+.field-input {
+  @apply w-full rounded-xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-[var(--color-foreground)] placeholder:text-stone-400;
+  @apply transition-colors focus:border-[var(--color-accent)] focus:outline-none focus:ring-2 focus:ring-[#A16207]/25;
+  @apply dark:bg-[#141211];
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion                                                              */
+/* ------------------------------------------------------------------ */
 @media (prefers-reduced-motion: no-preference) {
   .fade-in {
-    animation: fadeIn 0.6s ease-out;
+    animation: fadeIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
+  .fade-in-up {
+    animation: fadeInUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .fade-in-delay-1 { animation-delay: 0.1s; }
+  .fade-in-delay-2 { animation-delay: 0.2s; }
+  .fade-in-delay-3 { animation-delay: 0.3s; }
+
   @keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  @keyframes fadeInUp {
     from {
       opacity: 0;
-      transform: translateY(20px);
+      transform: translateY(22px);
     }
     to {
       opacity: 1;
       transform: translateY(0);
     }
   }
+
+  .shimmer {
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 1.6s infinite;
+  }
+
+  @keyframes shimmer {
+    from { background-position: 200% 0; }
+    to { background-position: -200% 0; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .elegant-card,
+  .doc-tile { transition: none; }
 }

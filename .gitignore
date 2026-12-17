@@ -27,3 +27,6 @@ npm-debug.log*
 .vscode/
 .vercel
 .env*
+
+# Local product image uploads (API)
+uploads/
